@@ -1,0 +1,24 @@
+@startuml 02-geracao-chaves
+title Sequencia 02 — Geracao Segura de Chaves Criptograficas
+
+actor "Operador / Cliente" as OP
+participant "Shell local (umask 077)" as SH
+participant "wg genkey / pubkey / genpsk" as WG
+database "Armazenamento protegido\n(chmod 600)" as STORE
+participant "wg-server.example\n([Peer] em wg0.conf)" as SRV
+
+OP -> SH : 1. Define umask 077
+SH -> WG : 2. wg genkey
+WG --> STORE : 3. Grava client.key (somente dono)
+SH -> WG : 4. pipe -> wg pubkey
+WG --> STORE : 5. Grava client.pub
+SH -> WG : 6. wg genpsk (opcional)
+WG --> STORE : 7. Grava client.psk
+OP -> SRV : 8. Cadastra SOMENTE PublicKey\n(e PSK opcional) no [Peer]
+note over OP,STORE
+  A PrivateKey NUNCA sai do dispositivo
+  cliente, nem e colada em chat ou Git.
+end note
+SRV --> OP : 9. Confirma peer cadastrado\n(sem exibir material criptografico)
+
+@enduml

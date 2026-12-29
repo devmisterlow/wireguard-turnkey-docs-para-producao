@@ -1,0 +1,22 @@
+@startuml 03-estabelecimento-handshake
+title Sequencia 03 — Estabelecimento do Handshake WireGuard (Noise_IKpsk2 sobre UDP)
+
+participant "Cliente WireGuard\n(VPNClient)" as CLI
+participant "LAN_ROUTER\n(port-forward UDP)" as RTR
+participant "wg-server.example\n(<WAN_IF> UDP WG_PORT)" as SRV
+participant "Modulo WireGuard\n(Kernel)" as WG
+
+CLI -> RTR : 1. Handshake Initiation (UDP)\ncriptografado (Curve25519 + ChaCha20Poly1305)
+RTR -> SRV : 2. Encaminha UDP WG_PORT -> SERVER_LAN_IP
+SRV -> WG : 3. nftables INPUT permite UDP WG_PORT\nna interface fisica
+WG -> WG : 4. Valida assinatura/MAC e identifica\npeer pela chave publica (silencioso se invalido)
+WG -> RTR : 5. Handshake Response (UDP, 1-RTT)
+RTR -> CLI : 6. Entrega resposta ao cliente
+CLI -> CLI : 7. Deriva chaves de sessao (HKDF)
+WG -> WG : 8. Deriva chaves de sessao (HKDF)\ne atualiza Endpoint dinamico
+note over CLI,WG
+  Apos o handshake (1-RTT), o tunel esta pronto
+  para encapsular pacotes IP em datagramas UDP.
+end note
+
+@enduml

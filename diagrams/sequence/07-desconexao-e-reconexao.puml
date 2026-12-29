@@ -1,0 +1,19 @@
+@startuml 07-desconexao-e-reconexao
+title Sequencia 07 — Desconexao, Roaming e Reconexao
+
+participant "Cliente WireGuard\n(rede movel / Wi-Fi)" as CLI
+participant "wg-server.example\n(wg0)" as SRV
+
+CLI -> SRV : 1. Sessao ativa (PersistentKeepalive = 25s)
+note over CLI
+  Troca de rede (Wi-Fi -> 4G) ou
+  desativacao/reativacao manual do tunel
+end note
+CLI -> CLI : 2. Tunel desconectado ou IP externo alterado
+SRV -> SRV : 3. Mapeamento NAT antigo expira;\nsessao fica ociosa sem trafego
+CLI -> SRV : 4. Novo pacote ou keepalive envia\nHandshake Initiation (novo IP/porta origem)
+SRV -> SRV : 5. Autentica chave publica e atualiza\nEndpoint do peer automaticamente (Roaming)
+SRV --> CLI : 6. Handshake Response (1-RTT)
+CLI -> SRV : 7. Trafego retomado normalmente
+
+@enduml

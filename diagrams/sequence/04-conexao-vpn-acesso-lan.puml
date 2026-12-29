@@ -1,0 +1,26 @@
+@startuml 04-conexao-vpn-acesso-lan
+title Sequencia 04 — Conexao VPN com Acesso a LAN (Modelo 1: Split-Tunnel)
+
+actor "CLIENT_LAN\n(10.200.0.2/32)" as CLI
+participant "Tabela de Rotas Cliente" as CRT
+participant "wg-server.example\n(wg0 10.200.0.1/24)" as SRV
+participant "nftables (FORWARD)" as FW
+participant "LAN_SUBNET\n(172.30.10.0/24)" as LAN
+participant "Internet Publica" as WEB
+
+CLI -> CRT : 1. Ativa perfil client-lan.conf
+CRT -> CRT : 2. Instala rotas:\n172.30.10.0/24 -> wg\n10.200.0.0/25 -> wg\ndefault -> conexao original
+CLI -> SRV : 3. Handshake UDP WG_PORT
+SRV --> CLI : 4. Tunel estabelecido
+CLI -> WEB : 5. Trafego de Internet geral
+note right of CLI
+  NAO entra no tunel VPN
+  (Split-Tunnel preservado)
+end note
+CLI -> SRV : 6. Pacote destinado a LAN_SUBNET\nencapsulado em UDP
+SRV -> FW : 7. Avalia FORWARD:\nwg0 (10.200.0.0/25) -> <LAN_IF> (LAN_SUBNET)
+FW --> LAN : 8. ACCEPT -> entrega ao host LAN
+LAN --> SRV : 9. Resposta (via rota estatica ou NAT)
+SRV --> CLI : 10. Retorno encapsulado em UDP
+
+@enduml

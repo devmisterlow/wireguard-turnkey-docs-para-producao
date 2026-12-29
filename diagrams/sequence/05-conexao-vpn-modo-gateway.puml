@@ -1,0 +1,23 @@
+@startuml 05-conexao-vpn-modo-gateway
+title Sequencia 05 — Conexao VPN em Modo Gateway de Saida (Modelo 2: Full-Tunnel Isolado)
+
+actor "CLIENT_GATEWAY\n(10.200.0.129/32)" as CLI
+participant "wg-server.example\n(wg0)" as SRV
+participant "nftables\n(INPUT / FORWARD / NAT)" as FW
+participant "LAN_SUBNET / Peers /\nAdmin Servidor" as INTERNAL
+participant "Internet Publica\n& DNS (1.1.1.1)" as WEB
+
+CLI -> SRV : 1. Ativa perfil (AllowedIPs: 0.0.0.0/0, DNS: 1.1.1.1)
+SRV --> CLI : 2. Handshake UDP estabelecido
+CLI -> SRV : 3. Tentativa de acesso a LAN / peer / SSH servidor
+SRV -> FW : 4. Avalia INPUT/FORWARD (regras DROP no topo)
+FW -[#red]x INTERNAL : 5. DROP + incrementa counter
+CLI -> SRV : 6. Consulta DNS (1.1.1.1) / HTTP publico
+SRV -> FW : 7. ip daddr fora de @internal_ipv4
+FW -> FW : 8. ACCEPT + masquerade em <WAN_IF>
+FW -> WEB : 9. Sai com IP publico da rede do servidor
+WEB --> FW : 10. Resposta (ct state established,related)
+FW --> SRV : 11. Reverte NAT
+SRV --> CLI : 12. Entrega criptografada via UDP
+
+@enduml
