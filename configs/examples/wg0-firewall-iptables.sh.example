@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# EXEMPLO SANITIZADO — Script idempotente para TurnKey Linux 19.1.1 (iptables legacy)
+# Destino real no servidor: /etc/wireguard/wg0-firewall.sh (chown root:root, chmod 700)
+# Acionado via PostUp / PostDown em /etc/wireguard/wg0.conf
+set -euo pipefail
+
+ACTION="${1:-}"
+WG_IF="wg0"
+LAN_IF="<LAN_IF>"
+LAN_NET="172.30.10.0/24"
+VPN_LAN_POOL="10.200.0.0/25"
+VPN_GW_POOL="10.200.0.128/25"
+WG_PORT="51820"
+
+clean_rules() {
+  while iptables -D INPUT -i "$WG_IF" -j WG_INPUT 2>/dev/null; do :; done
+  while iptables -D INPUT -i "$LAN_IF" -p udp --dport "$WG_PORT" -j ACCEPT 2>/dev/null; do :; done
+  while iptables -D FORWARD -i "$WG_IF" -j WG_FORWARD 2>/dev/null; do :; done
+  while iptables -D FORWARD -o "$WG_IF" -j WG_FORWARD 2>/dev/null; do :; done
+  while iptables -D FORWARD -i "$WG_IF" -j ACCEPT 2>/dev/null; do :; done
+  while iptables -t nat -D POSTROUTING -j WG_NAT 2>/dev/null; do :; done
+  while iptables -t nat -D POSTROUTING -o "$LAN_IF" -j MASQUERADE 2>/dev/null; do :; done
+
+  for ch in WG_INPUT WG_FORWARD; do
+    iptables -F "$ch" 2>/dev/null || true
+    iptables -X "$ch" 2>/dev/null || true
+  done
+  iptables -t nat -F WG_NAT 2>/dev/null || true
+  iptables -t nat -X WG_NAT 2>/dev/null || true
+
+  while ip6tables -D INPUT -i "$WG_IF" -j WG6_INPUT 2>/dev/null; do :; done
+  while ip6tables -D FORWARD -i "$WG_IF" -j WG6_FORWARD 2>/dev/null; do :; done
+  while ip6tables -D FORWARD -o "$WG_IF" -j WG6_FORWARD 2>/dev/null; do :; done
+  for ch in WG6_INPUT WG6_FORWARD; do
+    ip6tables -F "$ch" 2>/dev/null || true
+    ip6tables -X "$ch" 2>/dev/null || true
+  done
+}
+
+apply_rules() {
+  clean_rules
+
+  iptables -N WG_INPUT
+  iptables -N WG_FORWARD
+  iptables -t nat -N WG_NAT
+
+  iptables -I INPUT 1 -i "$LAN_IF" -p udp --dport "$WG_PORT" -j ACCEPT
+  iptables -I INPUT 2 -i "$WG_IF" -j WG_INPUT
+
+  iptables -A WG_INPUT -s "$VPN_GW_POOL" -j DROP
+  iptables -A WG_INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+  iptables -A WG_INPUT -s "$VPN_LAN_POOL" -p icmp --icmp-type echo-request -j ACCEPT
+  iptables -A WG_INPUT -s "$VPN_LAN_POOL" -p tcp -m multiport --dports 22,80,443,12321 -j ACCEPT
+  iptables -A WG_INPUT -s "$VPN_LAN_POOL" -p udp --dport 123 -j ACCEPT
+  iptables -A WG_INPUT -j DROP
+
+  iptables -I FORWARD 1 -i "$WG_IF" -j WG_FORWARD
+  iptables -I FORWARD 2 -o "$WG_IF" -j WG_FORWARD
+
+  iptables -A WG_FORWARD -m conntrack --ctstate INVALID -j DROP
+  iptables -A WG_FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+
+  iptables -A WG_FORWARD -i "$WG_IF" -s "$VPN_GW_POOL" -o "$WG_IF" -j DROP
+  iptables -A WG_FORWARD -i "$WG_IF" -o "$WG_IF" -d "$VPN_GW_POOL" -j DROP
+  for cidr in 10.0.0.0/8 100.64.0.0/10 127.0.0.0/8 169.254.0.0/16 172.16.0.0/12 192.168.0.0/16 224.0.0.0/4 240.0.0.0/4; do
+    iptables -A WG_FORWARD -i "$WG_IF" -s "$VPN_GW_POOL" -d "$cidr" -j DROP
+  done
+  iptables -A WG_FORWARD -i "$WG_IF" -s "$VPN_GW_POOL" -o "$LAN_IF" -j ACCEPT
+
+  iptables -A WG_FORWARD -i "$WG_IF" -s "$VPN_LAN_POOL" -o "$WG_IF" -d "$VPN_LAN_POOL" -j ACCEPT
+  iptables -A WG_FORWARD -i "$WG_IF" -s "$VPN_LAN_POOL" -o "$LAN_IF" -d "$LAN_NET" -j ACCEPT
+  iptables -A WG_FORWARD -i "$LAN_IF" -s "$LAN_NET" -o "$WG_IF" -d "$VPN_LAN_POOL" -j ACCEPT
+  iptables -A WG_FORWARD -j DROP
+
+  iptables -t nat -I POSTROUTING 1 -j WG_NAT
+  iptables -t nat -A WG_NAT -s "$VPN_GW_POOL" -o "$LAN_IF" -j MASQUERADE
+  # Remover linha abaixo se rota estatica de retorno existir no roteador da LAN:
+  iptables -t nat -A WG_NAT -s "$VPN_LAN_POOL" -d "$LAN_NET" -o "$LAN_IF" -j MASQUERADE
+
+  ip6tables -N WG6_INPUT
+  ip6tables -N WG6_FORWARD
+  ip6tables -I INPUT 1 -i "$WG_IF" -j WG6_INPUT
+  ip6tables -I FORWARD 1 -i "$WG_IF" -j WG6_FORWARD
+  ip6tables -I FORWARD 2 -o "$WG_IF" -j WG6_FORWARD
+  ip6tables -A WG6_INPUT -j DROP
+  ip6tables -A WG6_FORWARD -j DROP
+}
+
+case "$ACTION" in
+  up) apply_rules ;;
+  down) clean_rules ;;
+  *) echo "Uso: $0 {up|down}" >&2; exit 2 ;;
+esac

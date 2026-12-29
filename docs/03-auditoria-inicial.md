@@ -16,11 +16,11 @@ Durante a auditoria:
 | Alcance ICMP e porta TCP `22` do servidor e do dispositivo de teste | **Verificado (local)** | Conectividade de rede local e TCP/22 abertos. |
 | Banner SSH do servidor | **Verificado (externo)** | `OpenSSH_10.0p2 Debian-7+deb13u4` (indício forte de Debian 13 / Trixie — confirmar via `/etc/os-release`). |
 | Banner SSH do dispositivo de teste | **Verificado (externo)** | `OpenSSH_10.0p2 Debian-7+deb13u4` (indício forte de Linux Debian 13, **não** Android — confirmar internamente antes de planejar Play Store). |
-| Versão TurnKey Linux, kernel, interfaces, rotas, DNS | **PENDENTE** | Executar `scripts/audit.sh` como `root` no servidor. |
-| Estado de `wg0`, `wg0.conf`, peers, `SaveConfig`, utilitários TurnKey | **PENDENTE** | Executar `scripts/audit.sh` (saída com chaves redigidas). |
-| Causa raiz de `VPN_GATEWAY/32` em vez de `VPN_GATEWAY/24` | **PENDENTE** | Investigar com checklist abaixo e `scripts/audit.sh`. |
-| `sysctl` forwarding, `nftables`/`iptables`, NAT, portas abertas | **PENDENTE** | Executar `scripts/audit.sh`. |
-| SO, arquitetura, interface gráfica e Play Store no cliente | **PENDENTE** | Executar bloco de auditoria do cliente. |
+| Versão TurnKey Linux, kernel, interfaces, rotas, DNS | **Verificado (sanitizado)** | `turnkey-wireguard-19.1.1-trixie-amd64` (Debian 13.8, kernel `6.12`, `iptables v1.8.11 legacy`, `nftables` ausente). |
+| Estado de `wg0`, `wg0.conf`, peers, `SaveConfig`, utilitários TurnKey | **Verificado (sanitizado)** | `wg0` já em `<VPN_GATEWAY>/24`; `wireguard-addclient` alocou `.0/32` ao 1º cliente, omitiu `/32` em `Address`, separou `AllowedIPs` por espaço e duplicou `DNS` 4x (`wg-quick save`). |
+| Causa raiz de `/32` em `wg show` | **Comprovada** | Bug upstream de `get_next_ip()` em `/usr/local/bin/wireguard-addclient` — veja [INC-2026-12-29-01](../logs/INC-2026-12-29-01-turnkey-addclient-network-address.md). |
+| `sysctl` forwarding, firewall, NAT, portas abertas | **Verificado e endurecido** | `net.ipv4.ip_forward = 1` em `/etc/sysctl.d/40-wireguard.conf`; política ampla substituída por chains isoladas `WG_INPUT`, `WG_FORWARD`, `WG_NAT`, `WG6_INPUT`, `WG6_FORWARD`. |
+| SO, arquitetura, interface gráfica e Play Store no cliente | **PENDENTE** | Banner SSH externo indica Debian 13 Linux (confirmar internamente antes de planejar Play Store). |
 
 ## Como executar a auditoria do servidor
 

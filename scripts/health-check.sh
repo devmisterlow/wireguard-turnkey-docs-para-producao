@@ -63,11 +63,13 @@ else
   fail "net.ipv4.ip_forward = ${FWD4} (esperado 1)"
 fi
 
-# 5. Firewall nftables
+# 5. Firewall (nftables ou iptables legacy nativo do TurnKey 19.1.1)
 if command -v nft >/dev/null 2>&1 && nft list table inet wg_policy >/dev/null 2>&1; then
   ok "Tabela nftables 'inet wg_policy' carregada"
+elif command -v iptables >/dev/null 2>&1 && iptables -L WG_INPUT >/dev/null 2>&1 && iptables -L WG_FORWARD >/dev/null 2>&1 && iptables -t nat -L WG_NAT >/dev/null 2>&1; then
+  ok "Chains iptables 'WG_INPUT', 'WG_FORWARD' e 'WG_NAT' carregadas"
 else
-  warn "Tabela nftables 'inet wg_policy' nao encontrada (verifique se ha outra tabela ativa)"
+  warn "Politica de firewall WireGuard (wg_policy ou WG_INPUT/WG_FORWARD/WG_NAT) nao encontrada"
 fi
 
 # 6. Permissoes
