@@ -1,0 +1,28 @@
+# EXEMPLO SANITIZADO — MODELO 2: CLIENT_GATEWAY (FULL-TUNNEL ISOLADO)
+# NAO CONTEM CHAVES OU IPs REAIS
+# Objetivo: encaminhar todo trafego IPv4 pela Internet via NAT no servidor VPN.
+# Bloqueado de acessar: LAN_SUBNET, RFC1918, outros peers e admin do servidor.
+
+[Interface]
+Address = 10.200.0.129/32
+PrivateKey = <CHAVE_PRIVADA_EXCLUSIVA_CLIENT_GATEWAY_01>
+
+# DNS externo publico: trafega dentro do tunel (0.0.0.0/0) -> NAT WAN.
+# NAO aponte para DNS da LAN nem para 10.200.0.1 (ambos estao bloqueados pelo firewall).
+DNS = 1.1.1.1, 9.9.9.9
+
+[Peer]
+# wg-server.example
+PublicKey = <CHAVE_PUBLICA_SERVIDOR>
+# PresharedKey = <PSK_EXCLUSIVA_CLIENT_GATEWAY_01>
+Endpoint = 203.0.113.10:51820
+
+# Full-Tunnel IPv4: encaminha toda a navegacao pela infraestrutura VPN.
+# Avaliacao IPv6 (ver docs/08-vpn-gateway.md):
+#   - Se o servidor NAO tiver saida IPv6, testar "0.0.0.0/0, ::/0" com drop IPv6
+#     no servidor para evitar vazamento dual-stack (validar fallback IPv4 no cliente).
+#   - Se o servidor tiver IPv6 dual-stack, configurar Address IPv6 ULA + firewall ip6.
+AllowedIPs = 0.0.0.0/0
+
+# Mantem o mapeamento NAT ativo em redes moveis / Wi-Fi com NAT
+PersistentKeepalive = 25

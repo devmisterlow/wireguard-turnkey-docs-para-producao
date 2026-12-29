@@ -1,0 +1,80 @@
+# EXEMPLO SANITIZADO — Politica nftables para os dois modelos WireGuard
+# NAO aplicar cegamente sem antes auditar regras existentes: `nft list ruleset`
+# Substituir <WAN_IF>, <LAN_IF>, 172.30.10.0/24 e 10.200.0.0/24 pelos valores reais no servidor.
+# Em ambiente com interface fisica unica (LAN+WAN no mesmo roteador), <WAN_IF> == <LAN_IF>.
+#
+# Pre-requisito de kernel (/etc/sysctl.d/99-wireguard.conf):
+#   net.ipv4.ip_forward = 1
+
+table inet wg_policy {
+    set internal_ipv4 {
+        type ipv4_addr
+        flags interval
+        elements = {
+            10.0.0.0/8,        # faixas privadas classe A (inclui VPN_SUBNET 10.200.0.0/24)
+            100.64.0.0/10,     # CGNAT (RFC 6598)
+            127.0.0.0/8,       # loopback
+            169.254.0.0/16,    # link-local
+            172.16.0.0/12,     # faixas privadas classe B (inclui LAN_SUBNET e bridges Docker)
+            192.168.0.0/16,    # faixas privadas classe C
+            224.0.0.0/4,       # multicast
+            240.0.0.0/4        # reservado
+        }
+    }
+
+    chain input {
+        type filter hook input priority 0; policy accept;
+
+        # O transporte UDP criptografado do WireGuard chega na interface fisica (<WAN_IF>),
+        # NAO na interface virtual wg0.
+        iifname "<WAN_IF>" udp dport 51820 counter accept
+
+        # Bloqueio TOTAL de servicos internos/administrativos do servidor para CLIENT_GATEWAY
+        # (SSH 22, HTTP 80, HTTPS 443, Webmin 12321, DNS 53, ICMP etc.)
+        iifname "wg0" ip saddr 10.200.0.128/25 counter drop
+        iifname "wg0" meta nfproto ipv6 counter drop
+
+        # Exemplo restritivo opcional para CLIENT_LAN acessando o servidor (ajustar portas aprovadas):
+        # iifname "wg0" ip saddr 10.200.0.0/25 ct state established,related accept
+        # iifname "wg0" ip saddr 10.200.0.0/25 tcp dport { 22, 443 } counter accept
+        # iifname "wg0" ip saddr 10.200.0.0/25 icmp type echo-request counter accept
+        # iifname "wg0" ip saddr 10.200.0.0/25 counter drop
+    }
+
+    chain forward {
+        type filter hook forward priority 0; policy drop;
+
+        ct state invalid counter drop
+        ct state established,related accept
+
+        # --- ISOLAMENTO ESTRITO DO MODELO 2 (CLIENT_GATEWAY) ---
+        # Avaliado ANTES de qualquer regra accept (protecao bidirecional)
+        iifname "wg0" ip saddr 10.200.0.128/25 oifname "wg0" counter drop
+        iifname "wg0" oifname "wg0" ip daddr 10.200.0.128/25 counter drop
+        iifname "wg0" ip saddr 10.200.0.128/25 ip daddr @internal_ipv4 counter drop
+        # Bloqueia trafego IPv6 encaminhado pela VPN enquanto IPv6 nao estiver homologado
+        iifname "wg0" meta nfproto ipv6 counter drop
+
+        # Permite apenas saida para Internet publica do CLIENT_GATEWAY
+        iifname "wg0" ip saddr 10.200.0.128/25 oifname "<WAN_IF>" counter accept
+
+        # --- MODELO 1 (CLIENT_LAN) ---
+        # Comunicacao entre peers CLIENT_LAN dentro do mesmo pool
+        iifname "wg0" ip saddr 10.200.0.0/25 oifname "wg0" ip daddr 10.200.0.0/25 counter accept
+        # CLIENT_LAN -> LAN_SUBNET autorizada
+        iifname "wg0" ip saddr 10.200.0.0/25 oifname "<LAN_IF>" ip daddr 172.30.10.0/24 counter accept
+        # LAN_SUBNET -> CLIENT_LAN (bidirecional; requer rota estatica no roteador LAN ou estado relacionado)
+        iifname "<LAN_IF>" ip saddr 172.30.10.0/24 oifname "wg0" ip daddr 10.200.0.0/25 counter accept
+    }
+
+    chain postrouting {
+        type nat hook postrouting priority srcnat; policy accept;
+
+        # NAT obrigatorio para saida Internet do CLIENT_GATEWAY
+        oifname "<WAN_IF>" ip saddr 10.200.0.128/25 masquerade
+
+        # Alternativa para CLIENT_LAN caso o roteador da LAN NAO possua rota estatica de retorno:
+        # (Atencao: mascara o IP real do cliente VPN e limita conexoes iniciadas da LAN para a VPN)
+        # oifname "<LAN_IF>" ip saddr 10.200.0.0/25 ip daddr 172.30.10.0/24 masquerade
+    }
+}
