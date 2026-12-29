@@ -2,6 +2,16 @@
 
 Todas as mudanças relevantes deste projeto são documentadas aqui seguindo [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [0.2.0-rc1] — 2026-12-29
+
+> **Status:** Configuração aplicada e validada no servidor TurnKey Linux 19.1.1 (`validate-config.sh` + restart idempotente). **Aguardando apenas testes end-to-end no dispositivo cliente** para classificação de produção (`v1.0.0`).
+
+### Corrigido / Adicionado
+- Registrado incidente sanitizado `logs/INC-2026-12-29-01-turnkey-addclient-network-address.md` documentando causa raiz real no `wireguard-addclient` do TurnKey 19.1.1 (alocação `.0/32`, `Address` sem máscara, `AllowedIPs` separado por espaço, `DNS` duplicado 4x, `MTU 1820` → `1420` e firewall `iptables legacy` amplo).
+- Adicionado exemplo sanitizado `configs/examples/wg0-firewall-iptables.sh.example` compatível com `iptables v1.8.11 (legacy)` nativo do TurnKey 19.1.1.
+- Atualizado `scripts/health-check.sh` para reconhecer tanto `nftables inet wg_policy` quanto `iptables` (`WG_INPUT`, `WG_FORWARD`, `WG_NAT`).
+- Atualizado status sanitizado em `docs/03-auditoria-inicial.md`.
+
 ## [0.1.0-rc1] — 2026-12-29
 
 > **Status:** Release Candidate de documentação e artefatos. **Ainda não classificado como pronto para produção** — aguarda execução real da auditoria interna, correção persistente `/32` → `/24` no servidor alvo e validação com evidências no dispositivo cliente.
