@@ -1,0 +1,25 @@
+# Changelog
+
+Todas as mudanças relevantes deste projeto são documentadas aqui seguindo [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e [Semantic Versioning](https://semver.org/lang/pt-BR/).
+
+## [0.1.0-rc1] — 2026-12-29
+
+> **Status:** Release Candidate de documentação e artefatos. **Ainda não classificado como pronto para produção** — aguarda execução real da auditoria interna, correção persistente `/32` → `/24` no servidor alvo e validação com evidências no dispositivo cliente.
+
+### Adicionado
+- Estrutura completa do repositório `wireguard-turnkey-docs-para-producao` conforme GitLab Flow.
+- Documentação técnica `docs/01-visao-geral.md` até `docs/15-producao.md` cobrindo:
+  - Modelo 1 (`CLIENT_LAN`, *Split-Tunnel* para LAN + servidor autorizado + peers `CLIENT_LAN`).
+  - Modelo 2 (`CLIENT_GATEWAY`, *Full-Tunnel* `0.0.0.0/0` com NAT WAN e isolamento total da LAN, RFC1918, outros peers e serviços administrativos do servidor).
+  - Análise e procedimento seguro de correção da divergência `VPN_GATEWAY/32` → `VPN_GATEWAY/24` no TurnKey Linux WireGuard.
+  - Avaliação técnica de DNS, IPv6, transporte UDP vs TCP interno, backup/reversão e revisão de segurança.
+- Exemplos sanitizados em `configs/examples/`: `server.conf.example`, `client-lan.conf.example`, `client-gateway.conf.example`, `nftables-wg-policy.conf.example`.
+- Scripts de apoio sem exposição de segredos em `scripts/`: `audit.sh`, `validate-config.sh`, `backup.sh`, `health-check.sh`.
+- Planos de teste em `tests/`: `connectivity.md`, `routing.md`, `firewall.md`, `acceptance.md`.
+- Template de incidentes em `logs/incident-template.md`.
+- Diagramas PlantUML independentes em `diagrams/`: arquitetura, classes (11 classes + interfaces + enums), casos de uso e 8 diagramas de sequência.
+
+### Segurança
+- `.gitignore` restritivo bloqueando `*.key`, `*.pub`, `*.conf` reais, backups e dumps de auditoria.
+- Sanitização integral com placeholders fictícios (`wg-server.example`, `SERVER_LAN_IP`, `VPN_GATEWAY`, `LAN_SUBNET`, `VPN_SUBNET`, `10.200.0.0/24`, `172.30.10.0/24`, `203.0.113.10`).
+- Todos os scripts de auditoria/validação/saúde aplicam redação automática de chaves públicas, privadas e *preshared*.
