@@ -1,0 +1,23 @@
+@startuml 06-comunicacao-cliente-vpn-dispositivo-lan
+title Sequencia 06 — Comunicacao TCP da LAN atraves do Tunel WireGuard UDP
+
+participant "App TCP no Cliente\n(SSH / HTTP / HTTPS)" as APP
+participant "Interface WireGuard\n(Cliente)" as WGC
+participant "Interface wg0\n(wg-server.example)" as WGS
+participant "Kernel Routing +\nnftables FORWARD" as KRN
+participant "Dispositivo LAN\n(Porta TCP 22 / 443)" as HOST
+
+APP -> WGC : 1. TCP SYN (IP cliente -> HOST_LAN:443)
+WGC -> WGS : 2. Encapsula pacote IP em datagrama UDP WG_PORT\n(ChaCha20-Poly1305)
+WGS -> KRN : 3. Descriptografa e valida Cryptokey Routing\n(origem pertence a AllowedIPs do peer)
+KRN -> HOST : 4. FORWARD ACCEPT -> envia TCP SYN na LAN
+HOST --> KRN : 5. TCP SYN-ACK (retorno pela rota estatica ou NAT)
+KRN --> WGS : 6. ct state established,related ACCEPT
+WGS --> WGC : 7. Encapsula SYN-ACK em datagrama UDP
+WGC --> APP : 8. Entrega TCP SYN-ACK e completa 3-way handshake
+note over APP,HOST
+  WireGuard transporta somente UDP externamente;
+  o TCP interno da aplicacao trafega intacto dentro do tunel.
+end note
+
+@enduml

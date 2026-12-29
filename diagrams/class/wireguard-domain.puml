@@ -1,0 +1,181 @@
+@startuml wireguard-domain
+title Diagrama de Classes — Arquitetura WireGuard TurnKey Linux
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+
+enum ClientProfileType {
+  LAN_ACCESS
+  GATEWAY_EXIT
+}
+
+enum TransportProtocol {
+  UDP
+}
+
+enum FirewallAction {
+  ACCEPT
+  DROP
+}
+
+enum FirewallChain {
+  INPUT
+  FORWARD
+  POSTROUTING
+}
+
+interface Configurable {
+  +validate(): bool
+  +renderSanitized(): string
+}
+
+interface TunnelEndpoint {
+  +getPublicKey(): string
+  +getAllowedIPs(): List<string>
+}
+
+class KeyPair {
+  -privateKey: string
+  -publicKey: string
+  -presharedKey: string
+  -algorithm: string = "Curve25519"
+  +generate(): void
+  +derivePublicKey(): string
+  +rotate(): void
+  +exportPublicOnly(): string
+}
+
+class Configuration {
+  -filePath: string
+  -permissions: string = "0600"
+  -saveConfig: bool = false
+  -dnsServers: List<string>
+  -persistentKeepalive: int
+  +load(): void
+  +save(): void
+  +backup(): string
+  +validate(): bool
+  +renderSanitized(): string
+}
+
+class Network {
+  #cidr: string
+  #isInternal: bool
+  +contains(ip: string): bool
+  +overlaps(other: Network): bool
+}
+
+class LAN {
+  -vlanOrIfName: string
+  -routerIP: string
+  -hasReturnRoute: bool
+  +allowTcpService(port: int): void
+}
+
+class Gateway {
+  -wanInterface: string
+  -masqueradeEnabled: bool
+  -ipv6DropEnabled: bool
+  -externalDns: List<string>
+  +enableNat(): void
+  +blockInternalRanges(): void
+}
+
+class RoutingTable {
+  -tableName: string
+  -ipv4Forwarding: bool
+  -routes: List<string>
+  +addConnectedRoute(cidr: string, iface: string): void
+  +addStaticRoute(cidr: string, nextHop: string): void
+  +lookup(destIP: string): string
+  +enableForwarding(): void
+}
+
+class Firewall {
+  -backend: string = "nftables"
+  -tableName: string = "inet wg_policy"
+  -defaultForwardPolicy: FirewallAction = DROP
+  -internalIpv4Set: List<string>
+  +checkSyntax(): bool
+  +applyPolicy(): void
+  +addRule(chain: FirewallChain, expr: string, action: FirewallAction): void
+  +getCounters(): Map<string, int>
+  +rollback(): void
+}
+
+class WireGuardInterface {
+  -name: string = "wg0"
+  -addressCidr: string = "10.200.0.1/24"
+  -listenPort: int = 51820
+  -protocol: TransportProtocol = UDP
+  -active: bool
+  +up(): void
+  +down(): void
+  +restart(): void
+  +syncConf(): void
+  +addPeer(peer: Peer): void
+  +removePeer(publicKey: string): void
+  +getHandshakeStatus(): Map<string, string>
+}
+
+class Peer {
+  -label: string
+  -allowedIPs: List<string>
+  -endpoint: string
+  -latestHandshake: timestamp
+  -rxBytes: long
+  -txBytes: long
+  +getPublicKey(): string
+  +getAllowedIPs(): List<string>
+  +isHandshakeRecent(): bool
+}
+
+class VPNClient {
+  -clientId: string
+  -assignedIP: string
+  -profileType: ClientProfileType
+  -splitTunnel: bool
+  +connect(): void
+  +disconnect(): void
+  +reconnect(): void
+  +importProfile(conf: Configuration): void
+}
+
+class VPNServer {
+  -hostname: string = "wg-server.example"
+  -lanIP: string
+  -osName: string
+  -turnkeyVersion: string
+  +audit(): string
+  +createBackup(): string
+  +healthCheck(): bool
+  +revokePeer(peer: Peer): void
+}
+
+' Heranca e realizacao de interfaces
+Network <|-- LAN
+Network <|-- Gateway
+Configuration ..|> Configurable
+Peer ..|> TunnelEndpoint
+VPNClient --|> Peer
+
+' Composicao (ciclo de vida acoplado)
+VPNServer *-- "1" WireGuardInterface
+VPNServer *-- "1" Firewall
+VPNServer *-- "1" RoutingTable
+WireGuardInterface *-- "1" KeyPair
+WireGuardInterface *-- "1" Configuration
+VPNClient *-- "1" KeyPair
+VPNClient *-- "1" Configuration
+
+' Agregacao e associacoes
+WireGuardInterface o-- "0..*" Peer
+VPNServer --> "1" LAN : encaminha CLIENT_LAN
+VPNServer --> "1" Gateway : encaminha CLIENT_GATEWAY
+WireGuardInterface ..> TransportProtocol
+VPNClient ..> ClientProfileType
+Firewall ..> FirewallAction
+Firewall ..> FirewallChain
+Firewall --> "1" Network : bloqueia @internal_ipv4
+
+@enduml

@@ -1,0 +1,47 @@
+@startuml wireguard-use-cases
+title Diagrama de Casos de Uso — WireGuard TurnKey Linux
+
+left to right direction
+skinparam shadowing false
+
+actor "Administrador" as ADMIN
+actor "Cliente LAN\n(CLIENT_LAN)" as CLAN
+actor "Cliente Gateway\n(CLIENT_GATEWAY)" as CGW
+actor "Servidor WireGuard\n(wg-server.example)" as SRV <<system>>
+
+rectangle "Infraestrutura WireGuard TurnKey Linux" {
+  usecase "Gerenciamento de peers\n(criar / revogar / listar)" as UC_PEERS
+  usecase "Autenticacao criptografica\n(Curve25519 / Noise_IK)" as UC_AUTH
+  usecase "Conexao VPN\n(tunel UDP)" as UC_CONN
+  usecase "Acesso a LAN\n(Split-Tunnel + TCP/UDP interno)" as UC_LAN
+  usecase "Saida Internet isolada\n(Full-Tunnel + NAT WAN)" as UC_GW
+  usecase "Roteamento\n(AllowedIPs / tabela kernel /24)" as UC_ROUTE
+  usecase "Diagnostico\n(audit.sh / tcpdump / logs)" as UC_DIAG
+  usecase "Backup\n(backup.sh + SHA256SUMS)" as UC_BKP
+  usecase "Monitoramento\n(health-check.sh / contadores nft)" as UC_MON
+}
+
+ADMIN --> UC_PEERS
+ADMIN --> UC_ROUTE
+ADMIN --> UC_DIAG
+ADMIN --> UC_BKP
+ADMIN --> UC_MON
+
+CLAN --> UC_CONN
+CLAN --> UC_LAN
+
+CGW --> UC_CONN
+CGW --> UC_GW
+
+UC_CONN ..> UC_AUTH : <<include>>
+UC_LAN ..> UC_ROUTE : <<include>>
+UC_GW ..> UC_ROUTE : <<include>>
+UC_PEERS ..> UC_BKP : <<include>>
+
+UC_AUTH <-- SRV
+UC_ROUTE <-- SRV
+UC_LAN <-- SRV
+UC_GW <-- SRV
+UC_MON <-- SRV
+
+@enduml

@@ -1,0 +1,59 @@
+@startuml vpn-architecture
+title Arquitetura WireGuard — TurnKey Linux (Dois Modelos Simultaneos)
+
+skinparam componentStyle rectangle
+skinparam shadowing false
+skinparam linetype ortho
+
+actor "CLIENT_LAN\n(Split-Tunnel)" as CLAN
+actor "CLIENT_GATEWAY\n(Full-Tunnel)" as CGW
+
+cloud "Internet Publica" as INTERNET {
+  node "Resolvers DNS Publicos\n(1.1.1.1 / 9.9.9.9)" as PUBDNS
+  node "Servicos Web / Externos" as WEB
+}
+
+node "LAN_ROUTER\n(Gateway WAN / Next-Hop L2)" as ROUTER
+
+package "wg-server.example (TurnKey Linux / Debian)" as SERVER {
+  interface "Interface Fisica\n<WAN_IF> / <LAN_IF>\nSERVER_LAN_IP" as NIC
+  component "WireGuard wg0\nVPN_GATEWAY (10.200.0.1/24)\nUDP WG_PORT (51820)" as WG0
+  component "nftables (inet wg_policy)\nINPUT / FORWARD / NAT" as FW
+  component "Kernel Routing & sysctl\nnet.ipv4.ip_forward = 1" as RT
+  database "/etc/wireguard/\n(chmod 700 / 600)" as ETC
+  database "/root/backup-wg/\n(chmod 700)" as BKP
+
+  WG0 -right-> RT : pacotes IP\ndescriptografados
+  RT -down-> FW : hook INPUT / FORWARD
+  FW -right-> NIC : postrouting\n(NAT masquerade)
+  ETC .up.> WG0 : wg-quick@wg0
+  ETC .down.> BKP : backup.sh
+}
+
+package "LAN_SUBNET (172.30.10.0/24)" as LAN {
+  node "Host / Servico TCP LAN\n(SSH, HTTP, HTTPS)" as LANHOST
+  node "Outro Peer CLIENT_LAN\n(10.200.0.0/25)" as PEER2
+}
+
+CLAN -down-> ROUTER : Tunel UDP criptografado\n(AllowedIPs: LAN_SUBNET, 10.200.0.0/25)
+CGW -down-> ROUTER : Tunel UDP criptografado\n(AllowedIPs: 0.0.0.0/0)
+CLAN ..> WEB : Internet direta\n(fora do tunel)
+
+ROUTER -down-> NIC : Port-forward UDP 51820
+NIC -up-> ROUTER : Saida NAT (CLIENT_GATEWAY)
+ROUTER -up-> WEB : Trafego publico
+ROUTER -up-> PUBDNS : DNS via tunel (CLIENT_GATEWAY)
+
+NIC -right-> LANHOST : Permitido SOMENTE\npara CLIENT_LAN
+WG0 ..> PEER2 : wg0 -> wg0 permitido\nSOMENTE dentro de 10.200.0.0/25
+
+note right of FW
+  CLIENT_GATEWAY (10.200.0.128/25):
+  - INPUT em wg0: DROP (sem SSH/Webmin/DNS)
+  - FORWARD -> RFC1918 / LAN_SUBNET: DROP
+  - FORWARD -> wg0 (qualquer peer): DROP
+  - FORWARD -> WAN publica: ACCEPT + NAT
+  - FORWARD IPv6 (wg0): DROP (ate homologacao)
+end note
+
+@enduml

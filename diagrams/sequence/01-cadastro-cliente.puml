@@ -1,0 +1,20 @@
+@startuml 01-cadastro-cliente
+title Sequencia 01 — Cadastro de Cliente (CLIENT_LAN ou CLIENT_GATEWAY)
+
+actor Administrador as ADMIN
+participant "wg-server.example\n(TurnKey / wg0.conf)" as SRV
+participant "wireguard-addclient\n(ou edicao controlada)" as TOOL
+database "/etc/wireguard/\n(chmod 700 / 600)" as ETC
+
+ADMIN -> SRV : 1. Executa backup.sh
+SRV --> ADMIN : Backup + SHA256SUMS criado
+ADMIN -> SRV : 2. Define pool (/25)\nCLIENT_LAN ou CLIENT_GATEWAY
+ADMIN -> TOOL : 3. Registra novo peer\n(AllowedIPs = <IP_UNICO>/32)
+TOOL -> ETC : 4. Grava bloco [Peer]\n(somente PublicKey + PSK opcional)
+ADMIN -> SRV : 5. validate-config.sh\n(sem exibir chaves)
+SRV --> ADMIN : APROVADO (sem sobreposicao CIDR)
+ADMIN -> SRV : 6. wg syncconf wg0 <(wg-quick strip wg0)
+SRV --> ADMIN : Peer ativo sem derrubar outros tuneis
+ADMIN -> SRV : 7. Gera perfil do cliente e entrega\npor canal seguro (ex.: QR temporario)
+
+@enduml

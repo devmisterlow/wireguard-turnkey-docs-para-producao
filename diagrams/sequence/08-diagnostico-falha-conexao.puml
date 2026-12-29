@@ -1,0 +1,22 @@
+@startuml 08-diagnostico-falha-conexao
+title Sequencia 08 — Fluxo de Diagnostico de Falha de Conexao
+
+actor Administrador as ADMIN
+participant "wg-server.example\n(Servicos / Logs)" as SRV
+participant "tcpdump / ss" as CAP
+participant "nftables / sysctl /\nRouting Table" as NET
+participant "logs/incident-template.md" as LOG
+
+ADMIN -> SRV : 1. Executa scripts/health-check.sh
+SRV --> ADMIN : Status wg-quick@wg0, prefixo /24 e handshakes (redigidos)
+alt Sem handshake
+  ADMIN -> CAP : 2. ss -ulpn e tcpdump -ni <WAN_IF> udp port <WG_PORT>
+  CAP --> ADMIN : Verifica se UDP externo chega ao servidor\n(se nao chegar: roteador/port-forward/Endpoint)
+else Handshake OK, sem trafego
+  ADMIN -> NET : 3. Checa ip_forward, ip route e nft list table inet wg_policy
+  NET --> ADMIN : Identifica drop por regra, falta NAT\nou ausencia de rota de retorno
+end
+ADMIN -> LOG : 4. Registra sintoma, causa raiz,\ncorrecao e rollback
+ADMIN -> SRV : 5. Aplica correcao minima apos backup\ne reexecuta testes
+
+@enduml
