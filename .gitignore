@@ -1,0 +1,42 @@
+# Chaves criptograficas e credenciais (NUNCA versionar)
+*.key
+*.pub
+*.pem
+*.p12
+*.pfx
+*.psk
+authorized_keys
+id_rsa*
+id_ed25519*
+.env
+.env.*
+*secret*
+*password*
+*token*
+
+# Configuracoes WireGuard reais (permitir somente *.conf.example)
+*.conf
+!*.conf.example
+!configs/examples/*.conf.example
+
+# Backups e temporarios
+*.bak
+*.orig
+*.tmp
+*.swp
+backup-*
+/backups/
+
+# Saidas brutas de auditoria e logs locais
+audit-*.txt
+wg-dump*
+*.log
+*.pcap
+*.png
+*.svg
+
+# Sistema e editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
