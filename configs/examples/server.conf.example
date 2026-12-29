@@ -1,0 +1,40 @@
+# EXEMPLO SANITIZADO — NAO CONTEM CHAVES OU IPs REAIS
+# Destino real no servidor: /etc/wireguard/wg0.conf (chown root:root, chmod 600)
+#
+# Sub-rede VPN ficticia: 10.200.0.0/24 (substituir pela sua VPN_SUBNET real no servidor)
+#   - 10.200.0.0/25   -> Servidor (10.200.0.1) + Pool CLIENT_LAN (10.200.0.2 - .126)
+#   - 10.200.0.128/25 -> Pool CLIENT_GATEWAY (10.200.0.129 - .254)
+
+[Interface]
+# Prefixo /24 obrigatorio para que o kernel instale a rota conectada da sub-rede VPN
+Address = 10.200.0.1/24
+ListenPort = 51820
+PrivateKey = <GERAR_COM_wg_genkey_NO_SERVIDOR>
+
+# Recomendado manter false para que wg-quick down nao sobrescreva edicoes controladas
+SaveConfig = false
+
+# Opcional: se desejar gerenciar o firewall/NAT via wg-quick em vez de nftables.service:
+# PostUp   = nft -f /etc/nftables.d/wg-policy.nft
+# PostDown = nft delete table inet wg_policy
+
+# ---------------------------------------------------------------------------
+# MODELO 1 — CLIENT_LAN (Split-Tunnel: LAN + servidor autorizado + peers LAN)
+# ---------------------------------------------------------------------------
+[Peer]
+# CLIENT_LAN_01
+PublicKey = <CHAVE_PUBLICA_UNICA_CLIENT_LAN_01>
+# Opcional e recomendado para reforco pos-quantico:
+# PresharedKey = <PSK_EXCLUSIVA_CLIENT_LAN_01>
+AllowedIPs = 10.200.0.2/32
+
+# ---------------------------------------------------------------------------
+# MODELO 2 — CLIENT_GATEWAY (Full-Tunnel: somente Internet via NAT WAN)
+# Isolado da LAN, RFC1918, outros peers e servicos internos do servidor
+# ---------------------------------------------------------------------------
+[Peer]
+# CLIENT_GATEWAY_01
+PublicKey = <CHAVE_PUBLICA_UNICA_CLIENT_GATEWAY_01>
+# Opcional e recomendado:
+# PresharedKey = <PSK_EXCLUSIVA_CLIENT_GATEWAY_01>
+AllowedIPs = 10.200.0.129/32

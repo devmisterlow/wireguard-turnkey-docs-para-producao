@@ -1,0 +1,25 @@
+# EXEMPLO SANITIZADO — MODELO 1: CLIENT_LAN (SPLIT-TUNNEL)
+# NAO CONTEM CHAVES OU IPs REAIS
+# Objetivo: acessar LAN_SUBNET, servidor VPN (servicos autorizados) e peers CLIENT_LAN.
+# A navegacao geral para a Internet permanece na conexao original do cliente.
+
+[Interface]
+Address = 10.200.0.2/32
+PrivateKey = <CHAVE_PRIVADA_EXCLUSIVA_CLIENT_LAN_01>
+# DNS opcional: configurar somente se houver DNS interno autorizado na LAN_SUBNET.
+# Se definido, avalie conflito com dominios publicos (use dominio de busca se aplicavel).
+# DNS = <LAN_INTERNAL_DNS>
+
+[Peer]
+# wg-server.example
+PublicKey = <CHAVE_PUBLICA_SERVIDOR>
+# PresharedKey = <PSK_EXCLUSIVA_CLIENT_LAN_01>
+Endpoint = 203.0.113.10:51820
+
+# Apenas LAN_SUBNET ficticia (172.30.10.0/24) + pool CLIENT_LAN (10.200.0.0/25).
+# NAO inclui 0.0.0.0/0 (mantem Internet fora do tunel).
+# NAO inclui 10.200.0.128/25 (CLIENT_GATEWAY permanece fora do roteamento).
+AllowedIPs = 172.30.10.0/24, 10.200.0.0/25
+
+# Util quando o cliente esta atras de NAT / CGNAT / rede movel
+PersistentKeepalive = 25
