@@ -1,0 +1,46 @@
+name: CI — Validação e Sanitização
+
+on:
+  pull_request:
+    branches: [ main ]
+  push:
+    branches: [ main ]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validar sintaxe dos scripts Bash
+        run: |
+          for f in scripts/*.sh configs/examples/*.sh.example; do
+            bash -n "$f"
+          done
+
+      - name: Validar exemplos de configuracao WireGuard
+        run: |
+          bash scripts/validate-config.sh --mode server configs/examples/server.conf.example
+          bash scripts/validate-config.sh --mode client-lan configs/examples/client-lan.conf.example
+          bash scripts/validate-config.sh --mode client-gateway configs/examples/client-gateway.conf.example
+
+      - name: Validar estrutura dos diagramas PlantUML e imagens renderizadas
+        run: |
+          for p in diagrams/*/*.puml; do
+            head -n1 "$p" | grep -q '^@startuml'
+            tail -n1 "$p" | grep -q '^@enduml'
+            img="${p%.puml}.png"
+            test -s "$img"
+          done
+
+      - name: Verificar ausencia de segredos e chaves base64
+        run: |
+          if grep -rnP --exclude-dir=.git --exclude='*.png' --exclude='*.jpg' --exclude='ci.yml' '(?<![A-Za-z0-9+/])[A-Za-z0-9+/]{43}=(?![A-Za-z0-9+/=])' .; then
+            echo "ERRO: possivel chave WireGuard encontrada!"
+            exit 1
+          fi
+          if grep -rnE --exclude-dir=.git --exclude='*.png' --exclude='*.jpg' --exclude='ci.yml' 'ghp_[A-Za-z0-9]{20,}|BEGIN (OPENSSH|RSA|EC|PRIVATE) KEY' .; then
+            echo "ERRO: possivel token/chave privada encontrada!"
+            exit 1
+          fi

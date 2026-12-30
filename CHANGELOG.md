@@ -2,6 +2,22 @@
 
 Todas as mudanças relevantes deste projeto são documentadas aqui seguindo [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [0.3.0-rc1] — 2026-12-29
+
+### Adicionado
+- **Capa profissional:** `assets/cover-wireguard-turnkey.jpg` embutida no `README.md`.
+- **11 imagens PNG renderizadas** dos diagramas PlantUML (arquitetura, classes, casos de uso e 8 sequências) + galeria em `diagrams/README.md`.
+- **Menu interativo completo:** `scripts/wireguard-menu.sh` (12 opções organizadas por seção com títulos, cores, legendas, alocação segura por pool `/25` sem `.0`, `syncconf` sem queda, backup automático, ajuste de MTU, QR/exportação, firewall e auditoria redigida).
+- **Automação GitHub:** `.github/workflows/ci.yml` (sintaxe Bash, `validate-config.sh`, verificação de `.puml` + `.png` e varredura anti-segredos) e `.github/PULL_REQUEST_TEMPLATE.md`.
+
+### Alterado
+- `README.md` atualizado com capa, status `v0.3.0-rc1`, galeria de diagramas e referência ao menu interativo.
+- `docs/05-instalacao.md`: guia sanitizado de *port-forward* UDP no roteador (ex.: OpenWrt), reserva DHCP, CGNAT e MTU PPPoE (`1412`).
+- `docs/06-configuracao-servidor.md`: link direto para `INC-2026-12-29-01` e `wireguard-menu.sh`.
+- `docs/10-firewall-e-nat.md`: seção dedicada ao `iptables v1.8.11 (legacy)` nativo do TurnKey `19.1.1`.
+- `diagrams/architecture/vpn-architecture.puml` e `diagrams/class/wireguard-domain.puml` atualizados para `nftables / iptables legacy` e `MTU 1420`.
+- `.gitignore` ajustado para versionar `assets/*` e `diagrams/**/*.png`.
+
 ## [0.2.0-rc1] — 2026-12-29
 
 > **Status:** Configuração aplicada e validada no servidor TurnKey Linux 19.1.1 (`validate-config.sh` + restart idempotente). **Aguardando apenas testes end-to-end no dispositivo cliente** para classificação de produção (`v1.0.0`).

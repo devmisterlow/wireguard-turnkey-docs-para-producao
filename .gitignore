@@ -34,6 +34,12 @@ wg-dump*
 *.pcap
 *.png
 *.svg
+*.jpg
+!assets/*.png
+!assets/*.svg
+!assets/*.jpg
+!diagrams/**/*.png
+!diagrams/**/*.svg
 
 # Sistema e editor
 .DS_Store

@@ -58,6 +58,15 @@ nft -c -f /etc/nftables.d/wg-policy.nft
 - **Aplicar:** `nft -f /etc/nftables.d/wg-policy.nft` (para persistir no boot, inclua `include "/etc/nftables.d/wg-policy.nft"` em `/etc/nftables.conf` e execute `systemctl enable --now nftables`, validando antes com `nft -c -f /etc/nftables.conf`).
 - **Rollback imediato:** `nft delete table inet wg_policy` (remove apenas a tabela adicionada, preservando outras tabelas).
 
+## Alternativa nativa TurnKey Linux `19.1.1`: `iptables v1.8.11 (legacy)`
+
+Na auditoria real do appliance `turnkey-wireguard-19.1.1-trixie-amd64`, verificou-se que o backend instalado por padrão é **`iptables legacy`** (`nftables` não vem instalado). Para preservar as ferramentas nativas da distribuição sem instalar pacotes extras, utilize o script idempotente sanitizado [`configs/examples/wg0-firewall-iptables.sh.example`](../configs/examples/wg0-firewall-iptables.sh.example) acionado por `PostUp` e `PostDown` em `wg0.conf`:
+
+- `WG_INPUT`: libera `WG_PORT/udp` apenas na interface física; bloqueia 100% do `CLIENT_GATEWAY_POOL` no acesso interno ao servidor.
+- `WG_FORWARD`: aplica isolamento bidirecional `wg0 ↔ wg0` para `CLIENT_GATEWAY`, bloqueia RFC1918/LAN/Docker/link-local/CGNAT/multicast e permite saída somente para Internet pública.
+- `WG_NAT`: `MASQUERADE` para saída Internet do `CLIENT_GATEWAY` (e opcionalmente para `CLIENT_LAN` enquanto não houver rota estática no roteador LAN).
+- `WG6_INPUT` / `WG6_FORWARD` (`ip6tables`): bloqueia todo tráfego IPv6 na interface `wg0` quando o servidor não possui saída IPv6 pública.
+
 ## Referências oficiais
 
 - Debian Wiki — nftables: <https://wiki.debian.org/nftables>

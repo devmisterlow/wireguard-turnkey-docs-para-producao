@@ -3,7 +3,6 @@ title Arquitetura WireGuard — TurnKey Linux (Dois Modelos Simultaneos)
 
 skinparam componentStyle rectangle
 skinparam shadowing false
-skinparam linetype ortho
 
 actor "CLIENT_LAN\n(Split-Tunnel)" as CLAN
 actor "CLIENT_GATEWAY\n(Full-Tunnel)" as CGW
@@ -17,8 +16,8 @@ node "LAN_ROUTER\n(Gateway WAN / Next-Hop L2)" as ROUTER
 
 package "wg-server.example (TurnKey Linux / Debian)" as SERVER {
   interface "Interface Fisica\n<WAN_IF> / <LAN_IF>\nSERVER_LAN_IP" as NIC
-  component "WireGuard wg0\nVPN_GATEWAY (10.200.0.1/24)\nUDP WG_PORT (51820)" as WG0
-  component "nftables (inet wg_policy)\nINPUT / FORWARD / NAT" as FW
+  component "WireGuard wg0\nVPN_GATEWAY (10.200.0.1/24)\nUDP WG_PORT (51820) | MTU 1420" as WG0
+  component "Firewall & NAT\n(nftables / iptables legacy)\nINPUT / FORWARD / NAT" as FW
   component "Kernel Routing & sysctl\nnet.ipv4.ip_forward = 1" as RT
   database "/etc/wireguard/\n(chmod 700 / 600)" as ETC
   database "/root/backup-wg/\n(chmod 700)" as BKP

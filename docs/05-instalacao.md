@@ -41,6 +41,21 @@ apt update && apt install -y wireguard-tools nftables iproute2 python3
 
 **Importante:** no perfil `CLIENT_GATEWAY`, **todas** essas portas administrativas no servidor ficam bloqueadas via chain `INPUT` na interface `wg0`.
 
+## Encaminhamento de porta no roteador de borda (ex.: OpenWrt LuCI)
+
+Para clientes externos acessarem o servidor atrás de NAT:
+
+| Campo | Configuração recomendada |
+|---|---|
+| **Restrict to address family** | `IPv4 only` |
+| **Protocol** | **Somente `UDP`** (nunca abrir `TCP` — WireGuard usa apenas UDP) |
+| **Source zone** | `wan` (ex.: `pppoe-wan`) |
+| **External port / Internal port** | `WG_PORT` (ex.: `51820`) → `WG_PORT` (`51820`) |
+| **Destination zone** | `lan` |
+| **Internal IP address** | `SERVER_LAN_IP` (crie **reserva DHCP / Static Lease** no roteador!) |
+
+> **Atenção a CGNAT e PPPoE:** confirme se o IPv4 da interface WAN do roteador coincide com o `Endpoint` público (se for `100.64.x.x`, há CGNAT). Em conexões **PPPoE** (MTU `1492`), caso sites HTTPS travem pelo túnel com `MTU = 1420`, reduza para **`MTU = 1412`** (ou `1380` para folga em redes móveis) usando a opção `10` de [`scripts/wireguard-menu.sh`](../scripts/wireguard-menu.sh).
+
 ## Referências oficiais
 
 - TurnKey Linux Docs: <https://www.turnkeylinux.org/docs>
