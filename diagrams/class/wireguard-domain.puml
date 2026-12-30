@@ -92,8 +92,8 @@ class RoutingTable {
 }
 
 class Firewall {
-  -backend: string = "nftables"
-  -tableName: string = "inet wg_policy"
+  -backend: string = "nftables | iptables-legacy"
+  -tableName: string = "wg_policy | WG_*"
   -defaultForwardPolicy: FirewallAction = DROP
   -internalIpv4Set: List<string>
   +checkSyntax(): bool

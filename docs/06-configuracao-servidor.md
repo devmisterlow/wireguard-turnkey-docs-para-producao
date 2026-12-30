@@ -2,6 +2,8 @@
 
 ## 1. O problema: `VPN_GATEWAY/24` configurado, mas `/32` exibido em `wg0`
 
+> **Achado real documentado:** no appliance TurnKey Linux `19.1.1`, além de checar o endereço da interface `wg0`, confira o bug upstream em `/usr/local/bin/wireguard-addclient` registrado em [`INC-2026-12-29-01`](../logs/INC-2026-12-29-01-turnkey-addclient-network-address.md) (ele pode alocar `.0/32` ao primeiro cliente, omitir `/32` em `Address`, separar `AllowedIPs` por espaço e duplicar `DNS =` ao chamar `wg-quick save`). Para criar/gerenciar clientes sem esses bugs, utilize [`scripts/wireguard-menu.sh`](../scripts/wireguard-menu.sh).
+
 Ao configurar o appliance TurnKey Linux WireGuard com um endereço de servidor `/24` (ex.: `10.200.0.1/24`), pode ocorrer de o servidor apresentar `10.200.0.1/32` na interface `wg0`.
 
 ### Consequência prática no roteamento Linux
